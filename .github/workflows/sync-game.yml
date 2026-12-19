@@ -16,14 +16,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Download game HTML
+      - name: Download and clean game HTML
         run: |
+          set -euo pipefail
           if [ -f index.html ] && [ "${{ inputs.force }}" != "true" ]; then
             echo "index.html already exists; skip."
             exit 0
           fi
-          curl -fsSL --retry 3 --retry-delay 2 -o index.html 'https://aka.doubaocdn.com/s/IjgzyZdFl8'
+          curl -fsSL --connect-timeout 15 --max-time 45 -o online.html 'https://4mnf9sg41acf9.doubao.link/app/app_17m9vv35mvn'
+          wc -c online.html
+          python3 - <<'PY'
+          import re, pathlib
+          raw = pathlib.Path('online.html').read_text(encoding='utf-8', errors='replace')
+          i = raw.find('<meta charset="UTF-8"')
+          j = raw.rfind('</html>')
+          if i < 0 or j < 0:
+              raise SystemExit('unexpected page structure')
+          main = raw[i:j + 7]
+          main = re.sub(r' data-inspector-id="html:[^"]*"', '', main)
+          out = '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n' + main + '\n'
+          pathlib.Path('index.html').write_text(out, encoding='utf-8')
+          print('cleaned chars', len(out))
+          PY
           test -s index.html
+          grep -q 'id="brainSec"' index.html
+          grep -q 'data-game="reaction"' index.html
+          grep -q 'data-game="iq"' index.html
           wc -c index.html
       - name: Commit if changed
         run: |
