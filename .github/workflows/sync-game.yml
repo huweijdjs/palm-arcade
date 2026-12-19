@@ -1,0 +1,38 @@
+name: Sync single-file game
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force re-download index.html'
+        required: false
+        default: false
+        type: boolean
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download game HTML
+        run: |
+          if [ -f index.html ] && [ "${{ inputs.force }}" != "true" ]; then
+            echo "index.html already exists; skip."
+            exit 0
+          fi
+          curl -fsSL --retry 3 --retry-delay 2 -o index.html 'https://aka.doubaocdn.com/s/IjgzyZdFl8'
+          test -s index.html
+          wc -c index.html
+      - name: Commit if changed
+        run: |
+          if [ -z "$(git status --porcelain index.html)" ]; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add index.html
+          git commit -m 'Add single-file palm arcade (14 games)'
+          git push
